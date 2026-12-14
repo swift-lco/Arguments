@@ -239,6 +239,66 @@ extension ArgumentTestSuite {
                 )
             }
 
+            Test("@Args collects every remaining positional word") {
+                var fixture = VariadicArgumentsFixture()
+
+                let spec = try cmd("add") {
+                    params(
+                        try ArgumentFieldCollector.params(
+                            of: fixture
+                        )
+                    )
+                }
+
+                let invocation = try ArgumentParser.parse(
+                    [
+                        "buy",
+                        "oat",
+                        "--tag",
+                        "home",
+                        "milk",
+                    ],
+                    command: spec
+                )
+
+                try ArgumentFieldCollector.bind(
+                    invocation,
+                    into: &fixture
+                )
+
+                try Expect.equal(
+                    fixture.words,
+                    [
+                        "buy",
+                        "oat",
+                        "milk",
+                    ],
+                    "typed-groups.args.variadic"
+                )
+
+                try Expect.equal(
+                    fixture.tag,
+                    "home",
+                    "typed-groups.args.option-between"
+                )
+
+                var empty = VariadicArgumentsFixture()
+
+                try ArgumentFieldCollector.bind(
+                    try ArgumentParser.parse(
+                        [],
+                        command: spec
+                    ),
+                    into: &empty
+                )
+
+                try Expect.equal(
+                    empty.words,
+                    [],
+                    "typed-groups.args.empty"
+                )
+            }
+
             Test("duplicate names across typed group boundary throw") {
                 try Expect.throwsError("typed-groups.duplicate-boundary") {
                     let fixture = PeriodOptionsFixture()
@@ -294,6 +354,16 @@ private struct PeriodOptionsFixture: Sendable {
 
     @Group("projection")
     var projection: ProjectionOptionsFixture
+
+    init() {}
+}
+
+private struct VariadicArgumentsFixture: Sendable {
+    @Args("words")
+    var words: [String]
+
+    @Opt("tag")
+    var tag: String?
 
     init() {}
 }
