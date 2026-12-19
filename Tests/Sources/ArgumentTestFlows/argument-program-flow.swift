@@ -13,6 +13,15 @@ extension ArgumentTestSuite {
                 "ergonomics",
             ]
         ) {
+            Test("a runnable root without children runs itself") {
+                let code = await ArgumentProgram.run(
+                    arguments: ["2025-01-06", "--through"],
+                    command: SingleRootCommand.self
+                )
+                try Expect.equal(code, 0, "single-root.code")
+                try Expect.equal(SingleRootCommand.seen.get(), "2025-01-06 through", "single-root.ran with its options")
+            }
+
             Test("program wrapper runs routed command") {
                 let spec = try cmd("agentic") {
                     try cmd("run") {
@@ -243,5 +252,42 @@ private enum CustomErrorFailFixture: RunnableArgumentCommand {
 private struct CustomErrorFixtureError: Error, LocalizedError {
     var errorDescription: String? {
         "fixture failed"
+    }
+}
+
+/// A program that is one command: `dated 2025-01-06 --through`.
+enum SingleRootCommand: BoundArgumentCommand {
+    static let name = "dated"
+    static let seen = SingleRootSeen()
+
+    struct Options: ArgumentGroup {
+        @Args("dates")
+        var dates: [String]
+
+        @Flag("through")
+        var through: Bool
+
+        init() {}
+    }
+
+    static func run(_ options: Options, invocation: ParsedInvocation) async throws {
+        seen.set(options.dates.joined(separator: " ") + (options.through ? " through" : ""))
+    }
+}
+
+final class SingleRootSeen: @unchecked Sendable {
+    private var value = ""
+    private let lock = NSLock()
+
+    func set(_ text: String) {
+        lock.lock()
+        value = text
+        lock.unlock()
+    }
+
+    func get() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
     }
 }

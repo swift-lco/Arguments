@@ -103,10 +103,22 @@ where DefaultChild == NoDefaultArgumentCommand {
 }
 
 extension ArgumentCommand {
+    /// The children's routes, and the root itself as the default command when it runs: a
+    /// single-command program (`dated 2025-01-06`) is a runnable root without children.
     static func routes() -> [ArgumentApplicationComponent] {
-        children.flatMap {
+        var components = children.flatMap {
             $0.routeComponents()
         }
+        if let runnable = Self.self as? any RunnableArgumentCommand.Type {
+            components.append(
+                defaultCommand { invocation in
+                    try await runnable.run(
+                        invocation
+                    )
+                }
+            )
+        }
+        return components
     }
 
     static func routeComponents(
