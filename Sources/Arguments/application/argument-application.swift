@@ -91,6 +91,8 @@ public struct ArgumentApplication: Sendable {
 public extension ArgumentApplication {
     /// What `help`, `--help` or `-h` prints for these arguments, or nil when they don't ask for help.
     /// With `--json` it is the manual (`ArgumentManual`) of the tool or of the command asked about.
+    /// With `--check-examples` it checks every example in the tool (`CommandSpec.exampleProblems()`)
+    /// and throws `broken_examples` when one doesn't work, so the process fails.
     func helpOutput(
         for arguments: [String]
     ) throws -> String? {
@@ -104,6 +106,15 @@ public extension ArgumentApplication {
             }
         } else {
             return nil
+        }
+
+        if rest.contains("--check-examples") {
+            let problems = spec.exampleProblems()
+            guard problems.isEmpty else {
+                throw ArgumentApplicationError.broken_examples(problems)
+            }
+            let count = Self.exampleCount(spec)
+            return "\(count) example\(count == 1 ? "" : "s") checked; all work."
         }
 
         let json = rest.contains("--json")
@@ -133,6 +144,12 @@ public extension ArgumentApplication {
 }
 
 private extension ArgumentApplication {
+    static func exampleCount(
+        _ command: CommandSpec
+    ) -> Int {
+        command.examples.count + command.children.map(exampleCount).reduce(0, +)
+    }
+
     func relativeCommandPath(
         for invocation: ParsedInvocation
     ) -> [String] {

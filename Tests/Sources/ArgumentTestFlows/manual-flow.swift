@@ -197,6 +197,25 @@ extension ArgumentTestSuite {
                 try Expect.equal(reasons[3], "Its quotes don't close.", "examples.quotes")
                 try Expect.hasPrefix(reasons[4], "It doesn't parse", "examples.unknown-option")
             }
+
+            Test("help --check-examples passes or fails the process") {
+                let good = ArgumentApplication(spec: try manualToolFixture()) {}
+                try Expect.equal(try good.helpOutput(for: ["help", "--check-examples"]), "2 examples checked; all work.", "check.good")
+
+                let broken = ArgumentApplication(spec: try cmd("tool") {
+                    try cmd("go") {
+                        example("tool go --nope")
+                    }
+                }) {}
+                do {
+                    _ = try broken.helpOutput(for: ["help", "--check-examples"])
+                    throw TestFlowAssertionFailure(label: "check.broken", message: "expected it to throw", actual: "no error", expected: "broken_examples")
+                } catch let error as ArgumentApplicationError {
+                    guard case .broken_examples(let problems) = error else { throw error }
+                    try Expect.equal(problems.map(\.example), ["tool go --nope"], "check.broken.which")
+                    try Expect.contains(error.localizedDescription, "1 example doesn't work", "check.broken.message")
+                }
+            }
         }
     }
 }
