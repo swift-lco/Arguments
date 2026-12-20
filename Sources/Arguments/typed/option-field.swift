@@ -51,7 +51,8 @@ public struct Opt<Value: ArgumentBindingValue>: ArgumentField {
                 short: short,
                 value: ValueSpec(
                     name: Value.argumentValueName,
-                    validator: Value.argumentValueValidator
+                    validator: Value.argumentValueValidator,
+                    kind: Value.argumentValueKind
                 ),
                 arity: .optional,
                 take: take,

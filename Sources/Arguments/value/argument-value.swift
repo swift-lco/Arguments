@@ -19,6 +19,7 @@ public struct AnyArgumentValueParser<Value: Sendable>: Sendable {
 public protocol ArgumentBindingValue: Sendable {
     static var argumentValueName: String { get }
     static var argumentValueValidator: AnyArgumentValueValidator { get }
+    static var argumentValueKind: ValueKind { get }
 
     static func parseArgumentValue(
         _ rawValue: String
@@ -32,15 +33,30 @@ public protocol ArgumentBindingValue: Sendable {
 public protocol ArgumentValue: ArgumentBindingValue {
     static var parser: AnyArgumentValueParser<Self> { get }
     static var valueName: String { get }
+    static var valueKind: ValueKind { get }
 
     static func raw(
         _ value: Self
     ) -> String
 }
 
+public extension ArgumentBindingValue {
+    static var argumentValueKind: ValueKind {
+        .custom
+    }
+}
+
 public extension ArgumentValue {
     static var argumentValueName: String {
         valueName
+    }
+
+    static var valueKind: ValueKind {
+        .custom
+    }
+
+    static var argumentValueKind: ValueKind {
+        valueKind
     }
 
     static var argumentValueValidator: AnyArgumentValueValidator {
@@ -85,6 +101,10 @@ extension Optional: ArgumentBindingValue where Wrapped: ArgumentValue {
         )
     }
 
+    public static var argumentValueKind: ValueKind {
+        Wrapped.valueKind
+    }
+
     public static func parseArgumentValue(
         _ rawValue: String
     ) throws -> Optional<Wrapped> {
@@ -125,6 +145,10 @@ public enum ArgumentValueParseError: Error, LocalizedError, Sendable, Equatable 
 }
 
 extension String: ArgumentValue {
+    public static var valueKind: ValueKind {
+        .text
+    }
+
     public static var parser: AnyArgumentValueParser<String> {
         .init { rawValue in
             rawValue
@@ -137,6 +161,10 @@ extension String: ArgumentValue {
 }
 
 extension Int: ArgumentValue {
+    public static var valueKind: ValueKind {
+        .integer
+    }
+
     public static var parser: AnyArgumentValueParser<Int> {
         .init { rawValue in
             guard let value = Int(rawValue) else {
@@ -156,6 +184,10 @@ extension Int: ArgumentValue {
 }
 
 extension Bool: ArgumentValue {
+    public static var valueKind: ValueKind {
+        .boolean
+    }
+
     public static var parser: AnyArgumentValueParser<Bool> {
         .init { rawValue in
             switch rawValue.lowercased() {
@@ -178,6 +210,10 @@ extension Bool: ArgumentValue {
 }
 
 extension Double: ArgumentValue {
+    public static var valueKind: ValueKind {
+        .decimal
+    }
+
     public static var parser: AnyArgumentValueParser<Double> {
         .init { rawValue in
             guard let value = Double(rawValue) else {
@@ -197,6 +233,10 @@ extension Double: ArgumentValue {
 }
 
 extension Float: ArgumentValue {
+    public static var valueKind: ValueKind {
+        .decimal
+    }
+
     public static var parser: AnyArgumentValueParser<Float> {
         .init { rawValue in
             guard let value = Float(rawValue) else {
@@ -216,6 +256,10 @@ extension Float: ArgumentValue {
 }
 
 extension Decimal: ArgumentValue {
+    public static var valueKind: ValueKind {
+        .decimal
+    }
+
     public static var parser: AnyArgumentValueParser<Decimal> {
         .init { rawValue in
             guard let value = Decimal(
@@ -261,5 +305,13 @@ public extension ArgumentValue where Self: RawRepresentable, RawValue == String 
         _ value: Self
     ) -> String {
         value.rawValue
+    }
+}
+
+public extension ArgumentValue where Self: RawRepresentable & CaseIterable, RawValue == String {
+    static var valueKind: ValueKind {
+        .choice(
+            allCases.map(\.rawValue)
+        )
     }
 }

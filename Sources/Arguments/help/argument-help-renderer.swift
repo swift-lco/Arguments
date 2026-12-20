@@ -680,3 +680,18 @@ private extension Array where Element == String {
         return result
     }
 }
+
+extension ArgumentHelpRenderer {
+    /// The usage line without its `USAGE:` prefix, as the manual carries it.
+    func usageLine(
+        command: CommandSpec,
+        path: [CommandName]
+    ) -> String {
+        let components = commandPathComponents(
+            command: command,
+            path: path
+        )
+
+        return "\(commandPath(components))\(usageSuffix(for: command))"
+    }
+}

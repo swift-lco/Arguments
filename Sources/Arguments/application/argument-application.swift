@@ -88,6 +88,50 @@ public struct ArgumentApplication: Sendable {
     }
 }
 
+public extension ArgumentApplication {
+    /// What `help`, `--help` or `-h` prints for these arguments, or nil when they don't ask for help.
+    /// With `--json` it is the manual (`ArgumentManual`) of the tool or of the command asked about.
+    func helpOutput(
+        for arguments: [String]
+    ) throws -> String? {
+        var rest: [String]
+
+        if arguments.first == "help" {
+            rest = Array(arguments.dropFirst())
+        } else if arguments.contains("--help") || arguments.contains("-h") {
+            rest = arguments.filter {
+                $0 != "--help" && $0 != "-h"
+            }
+        } else {
+            return nil
+        }
+
+        let json = rest.contains("--json")
+        rest.removeAll {
+            $0 == "--json"
+        }
+
+        guard !rest.isEmpty else {
+            return json
+                ? try ArgumentManual(command: spec).json()
+                : ArgumentHelpRenderer().render(command: spec)
+        }
+
+        let resolution = try CommandResolver.resolve(
+            rest,
+            root: spec
+        )
+
+        let parentPath = Array(
+            resolution.path.dropLast()
+        )
+
+        return json
+            ? try ArgumentManual(command: resolution.command, parents: parentPath).json()
+            : ArgumentHelpRenderer().render(command: resolution.command, path: parentPath)
+    }
+}
+
 private extension ArgumentApplication {
     func relativeCommandPath(
         for invocation: ParsedInvocation
@@ -104,56 +148,16 @@ private extension ArgumentApplication {
     func renderHelpIfRequested(
         _ arguments: [String]
     ) throws -> Bool {
-        if arguments.first == "help" {
-            try renderHelp(
-                for: Array(arguments.dropFirst())
-            )
-
-            return true
-        }
-
-        guard arguments.contains("--help") || arguments.contains("-h") else {
+        guard let output = try helpOutput(
+            for: arguments
+        ) else {
             return false
         }
 
-        let helpArguments = arguments.filter {
-            $0 != "--help" && $0 != "-h"
-        }
-
-        try renderHelp(
-            for: helpArguments
+        print(
+            output
         )
 
         return true
-    }
-
-    func renderHelp(
-        for arguments: [String]
-    ) throws {
-        guard !arguments.isEmpty else {
-            print(
-                ArgumentHelpRenderer().render(
-                    command: spec
-                )
-            )
-
-            return
-        }
-
-        let resolution = try CommandResolver.resolve(
-            arguments,
-            root: spec
-        )
-
-        let parentPath = Array(
-            resolution.path.dropLast()
-        )
-
-        print(
-            ArgumentHelpRenderer().render(
-                command: resolution.command,
-                path: parentPath
-            )
-        )
     }
 }

@@ -48,6 +48,8 @@ enum ArgumentTestSuite {
         argumentCommandAliasFlow
 
         ecCompatibilityFlow
+
+        manualFlow
     }
 }
 

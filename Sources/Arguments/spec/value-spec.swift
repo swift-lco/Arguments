@@ -29,13 +29,16 @@ public struct AnyArgumentValueValidator: Sendable {
 public struct ValueSpec: Sendable {
     public var name: String
     public var validator: AnyArgumentValueValidator
+    public var kind: ValueKind
 
     public init(
         name: String,
-        validator: AnyArgumentValueValidator = .passthrough
+        validator: AnyArgumentValueValidator = .passthrough,
+        kind: ValueKind = .custom
     ) {
         self.name = name
         self.validator = validator
+        self.kind = kind
     }
 
     public init<Value: ArgumentValue>(
@@ -46,6 +49,7 @@ public struct ValueSpec: Sendable {
         self.validator = AnyArgumentValueValidator(
             parser
         )
+        self.kind = Value.valueKind
     }
 
     public func validate(
