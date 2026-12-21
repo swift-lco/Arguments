@@ -73,6 +73,46 @@ extension ArgumentTestSuite {
         }
     }
 
+    static func argumentHelpFixture() throws -> CommandSpec {
+        try cmd("tool") {
+            try cmd("compile") {
+                opt(
+                    "detail",
+                    alias: "level",
+                    short: "d",
+                    as: ManualModeFixture.self,
+                    default: .debug,
+                    help: "How much to show"
+                )
+
+                opt(
+                    "period",
+                    as: String.self
+                )
+
+                flag("trace")
+
+                try cmd("period") {
+                    arg(
+                        "year",
+                        as: Int.self
+                    )
+                }
+            }
+
+            try cmd("list") {
+                defaultChild("all")
+
+                try cmd("all") {
+                    opt(
+                        "limit",
+                        as: Int.self
+                    )
+                }
+            }
+        }
+    }
+
     static var manualFlow: TestSuite {
         TestSuite(
             "manual",
@@ -215,6 +255,122 @@ extension ArgumentTestSuite {
                     try Expect.equal(problems.map(\.example), ["tool go --nope"], "check.broken.which")
                     try Expect.contains(error.localizedDescription, "1 example doesn't work", "check.broken.message")
                 }
+            }
+
+            Test("command help lists the allowed values") {
+                let application = ArgumentApplication(spec: try argumentHelpFixture()) {}
+                let page = try application.helpOutput(for: ["help", "compile"]) ?? ""
+
+                try Expect.contains(page, "How much to show debug | release (default: debug)", "choices.row")
+            }
+
+            Test("every form of asking gives the argument's page") {
+                let application = ArgumentApplication(spec: try argumentHelpFixture()) {}
+                let expected = """
+                -d, --detail, --level <detail>   (tool compile)
+
+                  How much to show
+
+                  TYPE:      choice
+                  VALUES:    debug, release
+                  DEFAULT:   debug
+                """
+
+                for arguments in [
+                    ["help", "compile", "--detail"],
+                    ["help", "compile", "--detail=release"],
+                    ["help", "compile", "--level"],
+                    ["help", "compile", "-d"],
+                    ["help", "compile", "detail"],
+                    ["help", "compile", "detail", "--help"],
+                    ["compile", "--detail", "--help"],
+                    ["compile", "-h", "-d"],
+                ] {
+                    try Expect.equal(
+                        try application.helpOutput(for: arguments),
+                        expected,
+                        "argument-page.\(arguments.joined(separator: " "))"
+                    )
+                }
+
+                let flag = try application.helpOutput(for: ["help", "compile", "--no-trace"]) ?? ""
+                try Expect.contains(flag, "TYPE:      flag", "argument-page.flag")
+                try Expect.contains(flag, "TURN OFF:  --no-trace", "argument-page.negation")
+
+                let positional = try application.helpOutput(for: ["help", "compile", "period", "year"]) ?? ""
+                try Expect.hasPrefix(positional, "<year>   (tool compile period)", "argument-page.positional")
+                try Expect.contains(positional, "REQUIRED:  yes", "argument-page.required")
+            }
+
+            Test("argument help reaches default commands and prefers subcommands") {
+                let application = ArgumentApplication(spec: try argumentHelpFixture()) {}
+
+                try Expect.hasPrefix(
+                    try application.helpOutput(for: ["help", "list", "--limit"]) ?? "",
+                    "--limit <limit>   (tool list all)",
+                    "argument-help.default-command"
+                )
+                try Expect.hasPrefix(
+                    try application.helpOutput(for: ["help", "compile", "period"]) ?? "",
+                    "USAGE: tool compile period",
+                    "argument-help.subcommand-wins"
+                )
+                try Expect.hasPrefix(
+                    try application.helpOutput(for: ["help", "compile", "--period"]) ?? "",
+                    "--period <period>",
+                    "argument-help.dashes-pick-the-option"
+                )
+            }
+
+            Test("a half-typed line with --help still gets the command's page") {
+                let application = ArgumentApplication(spec: try argumentHelpFixture()) {}
+
+                for arguments in [
+                    ["compile", "--detail", "release", "--help"],
+                    ["compile", "period", "year", "--help"],
+                    ["compile", "period", "--", "--help"],
+                ] {
+                    try Expect.hasPrefix(
+                        try application.helpOutput(for: arguments) ?? "",
+                        "USAGE: tool compile",
+                        "half-typed.\(arguments.joined(separator: " "))"
+                    )
+                }
+            }
+
+            Test("unknown arguments are errors that point to where they exist") {
+                let application = ArgumentApplication(spec: try argumentHelpFixture()) {}
+
+                func message(
+                    _ arguments: [String]
+                ) -> String {
+                    do {
+                        return try application.helpOutput(for: arguments) ?? "nil"
+                    } catch {
+                        return error.localizedDescription
+                    }
+                }
+
+                try Expect.equal(message(["help", "compile", "--nope"]), "Unknown option '--nope'.", "unknown.option")
+                try Expect.equal(message(["compile", "--nope", "--help"]), "Unknown option '--nope'.", "unknown.trailing")
+                try Expect.equal(message(["help", "nope"]), "Unknown command 'nope'.", "unknown.command")
+                try Expect.equal(message(["help", "compile", "period", "nope"]), "Unexpected argument 'nope'.", "unknown.leaf")
+                try Expect.equal(message(["help", "compile", "detail", "x"]), "Unexpected argument 'x'.", "unknown.extra")
+                try Expect.equal(
+                    message(["help", "detail"]),
+                    "No 'detail' here. Try:\n  tool help compile detail",
+                    "unknown.elsewhere"
+                )
+            }
+
+            Test("argument help --json has the argument and its command") {
+                let application = ArgumentApplication(spec: try argumentHelpFixture()) {}
+                let json = try application.helpOutput(for: ["help", "compile", "--detail", "--json"]) ?? ""
+                let page = try JSONDecoder().decode(ArgumentManual.ArgumentPage.self, from: Data(json.utf8))
+
+                try Expect.equal(page.tool, "tool", "argument-json.tool")
+                try Expect.equal(page.path, ["tool", "compile"], "argument-json.path")
+                try Expect.equal(page.argument.value?.choices ?? [], ["debug", "release"], "argument-json.choices")
             }
         }
     }

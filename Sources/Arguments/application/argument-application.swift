@@ -90,22 +90,23 @@ public struct ArgumentApplication: Sendable {
 
 public extension ArgumentApplication {
     /// What `help`, `--help` or `-h` prints for these arguments, or nil when they don't ask for help.
-    /// With `--json` it is the manual (`ArgumentManual`) of the tool or of the command asked about.
+    /// Naming one argument (`help compile --detail`, `help compile detail`, `compile --detail --help`)
+    /// gives that argument's page.
+    /// With `--json` it is the manual (`ArgumentManual`) of the tool or of the command asked about,
+    /// or an `ArgumentManual.ArgumentPage`.
     /// With `--check-examples` it checks every example in the tool (`CommandSpec.exampleProblems()`)
     /// and throws `broken_examples` when one doesn't work, so the process fails.
     func helpOutput(
         for arguments: [String]
     ) throws -> String? {
-        var rest: [String]
+        let asksFirst = arguments.first == "help"
 
-        if arguments.first == "help" {
-            rest = Array(arguments.dropFirst())
-        } else if arguments.contains("--help") || arguments.contains("-h") {
-            rest = arguments.filter {
-                $0 != "--help" && $0 != "-h"
-            }
-        } else {
+        guard asksFirst || arguments.contains("--help") || arguments.contains("-h") else {
             return nil
+        }
+
+        var rest = arguments.dropFirst(asksFirst ? 1 : 0).filter {
+            $0 != "--help" && $0 != "-h"
         }
 
         if rest.contains("--check-examples") {
@@ -128,18 +129,23 @@ public extension ArgumentApplication {
                 : ArgumentHelpRenderer().render(command: spec)
         }
 
-        let resolution = try CommandResolver.resolve(
+        let request = try ArgumentHelpRequest.resolve(
             rest,
-            root: spec
+            root: spec,
+            form: asksFirst ? .command : .option
         )
 
-        let parentPath = Array(
-            resolution.path.dropLast()
-        )
+        switch request {
+        case .command(let command, let parents):
+            return json
+                ? try ArgumentManual(command: command, parents: parents).json()
+                : ArgumentHelpRenderer().render(command: command, path: parents)
 
-        return json
-            ? try ArgumentManual(command: resolution.command, parents: parentPath).json()
-            : ArgumentHelpRenderer().render(command: resolution.command, path: parentPath)
+        case .argument(let argument, let path):
+            return json
+                ? try ArgumentManual.ArgumentPage(argument: argument, path: path).json()
+                : ArgumentHelpRenderer().render(argument: argument, path: path)
+        }
     }
 }
 

@@ -245,6 +245,7 @@ private extension ArgumentHelpRenderer {
                 displayName(for: positional),
                 described(
                     help: positional.help,
+                    choices: positional.value.kind.choices,
                     defaultValue: positional.defaultValue
                 )
             )
@@ -259,6 +260,7 @@ private extension ArgumentHelpRenderer {
                 "\(optionNames(option)) <\(option.name.rawValue)>",
                 described(
                     help: option.help,
+                    choices: option.value.kind.choices,
                     defaultValue: option.defaultValue
                 )
             )
@@ -577,21 +579,49 @@ private extension ArgumentHelpRenderer {
 
     func described(
         help: String?,
+        choices: [String]? = nil,
         defaultValue: String?
     ) -> String? {
-        let cleanedHelp = help?.isEmpty == false ? help : nil
+        var parts: [String] = []
 
-        guard let defaultValue else {
-            return cleanedHelp
+        if let help,
+           !help.isEmpty {
+            parts.append(help)
         }
 
-        let suffix = "(default: \(defaultValue))"
-
-        guard let cleanedHelp else {
-            return suffix
+        if let choices,
+           !choices.isEmpty {
+            parts.append(
+                listed(choices)
+            )
         }
 
-        return "\(cleanedHelp) \(suffix)"
+        if let defaultValue {
+            parts.append(
+                "(default: \(defaultValue))"
+            )
+        }
+
+        return parts.isEmpty ? nil : parts.joined(
+            separator: " "
+        )
+    }
+
+    /// `a | b | c`. A long list is cut; the argument's own page has all of it.
+    func listed(
+        _ choices: [String]
+    ) -> String {
+        let limit = 8
+
+        guard choices.count > limit else {
+            return choices.joined(
+                separator: " | "
+            )
+        }
+
+        return choices.prefix(limit).joined(
+            separator: " | "
+        ) + " | … (\(choices.count) values)"
     }
 
     func wrapped(
@@ -693,5 +723,114 @@ extension ArgumentHelpRenderer {
         )
 
         return "\(commandPath(components))\(usageSuffix(for: command))"
+    }
+
+    /// The page of one argument; `path` is its command's, the tool first.
+    func render(
+        argument: ArgumentManual.Argument,
+        path: [CommandName]
+    ) -> String {
+        var lines = [
+            "\(title(argument))   (\(commandPath(path.map(\.rawValue))))",
+        ]
+
+        if let help = argument.help {
+            lines.append("")
+            lines.append(
+                contentsOf: wrapped(
+                    help,
+                    width: configuration.width - 2
+                ).map {
+                    "  \($0)"
+                }
+            )
+        }
+
+        lines.append("")
+
+        for (label, text) in facts(argument) {
+            let prefix = "  \(label):"
+            let column = 13
+
+            for (index, line) in wrapped(
+                text,
+                width: configuration.width - column
+            ).enumerated() {
+                lines.append(
+                    index == 0
+                        ? prefix + spaces(column - prefix.count) + line
+                        : spaces(column) + line
+                )
+            }
+        }
+
+        return lines.joined(
+            separator: "\n"
+        )
+    }
+
+    private func title(
+        _ argument: ArgumentManual.Argument
+    ) -> String {
+        guard argument.kind != .positional else {
+            return "<\(argument.name)>"
+        }
+
+        let names = names(
+            canonical: ParamName(argument.name),
+            aliases: (argument.aliases ?? []).map {
+                ParamName($0)
+            },
+            short: argument.short?.first
+        )
+
+        return argument.kind == .option ? "\(names) <\(argument.name)>" : names
+    }
+
+    private func facts(
+        _ argument: ArgumentManual.Argument
+    ) -> [(String, String)] {
+        var facts: [(String, String)] = []
+
+        if let value = argument.value {
+            facts.append(
+                ("TYPE", value.type == ValueKind.custom.name ? value.name : value.type)
+            )
+
+            if let choices = value.choices,
+               !choices.isEmpty {
+                facts.append(
+                    ("VALUES", choices.joined(separator: ", "))
+                )
+            }
+        } else {
+            facts.append(
+                ("TYPE", "flag")
+            )
+        }
+
+        if let defaultValue = argument.default {
+            facts.append(
+                ("DEFAULT", defaultValue.isEmpty ? "\"\"" : defaultValue)
+            )
+        } else if argument.required == true {
+            facts.append(
+                ("REQUIRED", "yes")
+            )
+        }
+
+        if argument.repeats == true {
+            facts.append(
+                ("REPEATS", "yes")
+            )
+        }
+
+        if argument.negatable == true {
+            facts.append(
+                ("TURN OFF", "--no-\(argument.name)")
+            )
+        }
+
+        return facts
     }
 }

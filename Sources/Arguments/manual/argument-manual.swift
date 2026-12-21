@@ -26,12 +26,41 @@ public struct ArgumentManual: Codable, Sendable, Hashable {
     }
 
     public func json() throws -> String {
+        try Self.json(self)
+    }
+
+    private static func json(
+        _ value: some Encodable
+    ) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return String(
-            decoding: try encoder.encode(self),
+            decoding: try encoder.encode(value),
             as: UTF8.self
         )
+    }
+
+    /// One argument and the command it belongs to: `<tool> help <command> --<option> --json`.
+    public struct ArgumentPage: Codable, Sendable, Hashable {
+        public let schema: Int
+        public let tool: String
+        public let path: [String]
+        public let argument: Argument
+
+        /// `path` is the command's, the tool first.
+        init(
+            argument: Argument,
+            path: [CommandName]
+        ) {
+            self.schema = ArgumentManual.currentSchema
+            self.tool = path.first?.rawValue ?? ""
+            self.path = path.map(\.rawValue)
+            self.argument = argument
+        }
+
+        public func json() throws -> String {
+            try ArgumentManual.json(self)
+        }
     }
 
     public struct Command: Codable, Sendable, Hashable {
