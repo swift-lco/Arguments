@@ -137,6 +137,8 @@ public struct ArgumentManual: Codable, Sendable, Hashable {
         public let value: Value?
         public let `default`: String?
         public let negatable: Bool?
+        /// How to mute it (`--/name`): checked, values included, but not applied. Options and flags only.
+        public let mute: String?
         public let group: String?
         public let help: String?
 
@@ -171,6 +173,7 @@ public struct ArgumentManual: Codable, Sendable, Hashable {
             self.value = Value(spec.value)
             self.default = spec.defaultValue
             self.negatable = nil
+            self.mute = nil
             self.group = group
             self.help = spec.help.nonEmpty
         }
@@ -188,6 +191,7 @@ public struct ArgumentManual: Codable, Sendable, Hashable {
             self.value = Value(spec.value)
             self.default = spec.defaultValue
             self.negatable = nil
+            self.mute = "--/\(spec.name.rawValue)"
             self.group = group
             self.help = spec.help.nonEmpty
         }
@@ -205,6 +209,7 @@ public struct ArgumentManual: Codable, Sendable, Hashable {
             self.value = nil
             self.default = spec.defaultValue ? "true" : "false"
             self.negatable = spec.negation == .automatic
+            self.mute = "--/\(spec.name.rawValue)"
             self.group = group
             self.help = spec.help.nonEmpty
         }

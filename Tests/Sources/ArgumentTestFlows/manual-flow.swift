@@ -178,6 +178,7 @@ extension ArgumentTestSuite {
                 try Expect.equal(dryRun.kind, .flag, "manual.flag.kind")
                 try Expect.equal(dryRun.default, "false", "manual.flag.default")
                 try Expect.equal(dryRun.negatable, true, "manual.flag.negatable")
+                try Expect.equal(dryRun.mute, "--/dry-run", "manual.flag.mute")
                 try Expect.isNil(dryRun.value, "manual.flag.value")
 
                 try Expect.equal(renew.examples.first?.description, "Renew one thing.", "manual.example")
@@ -262,6 +263,10 @@ extension ArgumentTestSuite {
                 let page = try application.helpOutput(for: ["help", "compile"]) ?? ""
 
                 try Expect.contains(page, "How much to show debug | release (default: debug)", "choices.row")
+                try Expect.contains(page, "Write --/name or -/n to mute an option or flag", "options.mute-footer")
+
+                let bare = try application.helpOutput(for: ["help"]) ?? ""
+                try Expect.false(bare.contains("--/name"), "options.mute-footer.only-with-options")
             }
 
             Test("every form of asking gives the argument's page") {
@@ -274,6 +279,7 @@ extension ArgumentTestSuite {
                   TYPE:      choice
                   VALUES:    debug, release
                   DEFAULT:   debug
+                  MUTE:      --/detail, -/d
                 """
 
                 for arguments in [
@@ -285,6 +291,9 @@ extension ArgumentTestSuite {
                     ["help", "compile", "detail", "--help"],
                     ["compile", "--detail", "--help"],
                     ["compile", "-h", "-d"],
+                    ["help", "compile", "--/detail"],
+                    ["help", "compile", "-/d"],
+                    ["compile", "--/detail", "--help"],
                 ] {
                     try Expect.equal(
                         try application.helpOutput(for: arguments),
@@ -296,6 +305,7 @@ extension ArgumentTestSuite {
                 let flag = try application.helpOutput(for: ["help", "compile", "--no-trace"]) ?? ""
                 try Expect.contains(flag, "TYPE:      flag", "argument-page.flag")
                 try Expect.contains(flag, "TURN OFF:  --no-trace", "argument-page.negation")
+                try Expect.contains(flag, "MUTE:      --/trace", "argument-page.mute")
 
                 let positional = try application.helpOutput(for: ["help", "compile", "period", "year"]) ?? ""
                 try Expect.hasPrefix(positional, "<year>   (tool compile period)", "argument-page.positional")

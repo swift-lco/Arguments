@@ -101,6 +101,7 @@ enum ArgumentHelpRequest {
 }
 
 /// How a call names an argument: `--detail`, `--detail=concise`, `-p` or `detail`.
+/// A muted word (`--/detail`, `-/p`) names the argument it mutes.
 private enum ArgumentReference {
     case long(String)
     case short(Character)
@@ -109,6 +110,18 @@ private enum ArgumentReference {
     init?(
         _ word: String
     ) {
+        if let muted = MutedToken(word) {
+            switch muted.form {
+            case .long(let body):
+                self.init("--" + body)
+
+            case .short(let short):
+                self = .short(short)
+            }
+
+            return
+        }
+
         if word.hasPrefix("--") {
             let name = word
                 .dropFirst(2)

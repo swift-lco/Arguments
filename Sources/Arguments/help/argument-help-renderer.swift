@@ -51,6 +51,7 @@ public struct ArgumentHelpRenderer: Sendable {
         appendRowsSection(
             "OPTIONS:",
             rows: optionRows(command) + flagRows(command) + helpRows(),
+            footer: mutingFooter(command),
             to: &lines
         )
 
@@ -178,6 +179,17 @@ private extension ArgumentHelpRenderer {
         _ command: CommandSpec
     ) -> Bool {
         !options(command).isEmpty || !flags(command).isEmpty
+    }
+
+    /// Muting (`--/name`, `-/n`) works for every option and flag, so it is told once per page.
+    func mutingFooter(
+        _ command: CommandSpec
+    ) -> String? {
+        guard hasUserFacingOptions(command) else {
+            return nil
+        }
+
+        return "Write --/name or -/n to mute an option or flag: it is checked, values included, but not applied."
     }
 
     func usageName(
@@ -828,6 +840,12 @@ extension ArgumentHelpRenderer {
         if argument.negatable == true {
             facts.append(
                 ("TURN OFF", "--no-\(argument.name)")
+            )
+        }
+
+        if let mute = argument.mute {
+            facts.append(
+                ("MUTE", ([mute] + (argument.short.map { ["-/\($0)"] } ?? [])).joined(separator: ", "))
             )
         }
 
