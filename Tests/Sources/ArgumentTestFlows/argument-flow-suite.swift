@@ -32,6 +32,7 @@ enum ArgumentTestSuite {
         unknownCommandFlow
         defaultChildFlow
         flagNegationFlow
+        mutedArgumentsFlow
         requiredOptionsFlow
         parseTimeValueValidationFlow
         repeatableOptionsFlow

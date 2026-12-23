@@ -165,6 +165,20 @@ private extension CommandSpec {
             return true
         }
 
+        if let muted = MutedToken(rawValue) {
+            switch muted.form {
+            case .long(let body):
+                return ownsOptionLikeToken(
+                    "--" + body
+                )
+
+            case .short(let short):
+                return ownsShortOptionOrFlag(
+                    short
+                )
+            }
+        }
+
         if rawValue.hasPrefix("--") {
             let name = String(
                 rawValue

@@ -22,9 +22,9 @@ public enum ArgumentParser {
                 break
             }
 
-            if raw.hasPrefix("--") {
-                try parseLongOption(
-                    raw,
+            if let muted = MutedToken(raw) {
+                try parseMutedOption(
+                    muted,
                     cursor: &cursor,
                     command: command,
                     invocation: &invocation
@@ -33,9 +33,26 @@ public enum ArgumentParser {
                 continue
             }
 
-            if raw.hasPrefix("-"), raw.count == 2 {
+            if raw.hasPrefix("--") {
+                try parseLongOption(
+                    body: String(
+                        raw.dropFirst(2)
+                    ),
+                    token: raw,
+                    cursor: &cursor,
+                    command: command,
+                    invocation: &invocation
+                )
+
+                continue
+            }
+
+            if raw.hasPrefix("-"),
+               raw.count == 2,
+               let short = raw.last {
                 try parseShortOption(
-                    raw,
+                    short,
+                    token: raw,
                     cursor: &cursor,
                     command: command,
                     invocation: &invocation
@@ -241,16 +258,55 @@ public enum ArgumentParser {
         )
     }
 
-    private static func parseLongOption(
-        _ raw: String,
+    private static func parseMutedOption(
+        _ muted: MutedToken,
         cursor: inout ArgvCursor,
         command: CommandSpec,
         invocation: inout ParsedInvocation
     ) throws {
-        let body = String(
-            raw.dropFirst(2)
-        )
+        var scratch = ParsedInvocation()
 
+        switch muted.form {
+        case .long(let body):
+            try parseLongOption(
+                body: body,
+                token: muted.token,
+                cursor: &cursor,
+                command: command,
+                invocation: &scratch
+            )
+
+        case .short(let short):
+            try parseShortOption(
+                short,
+                token: muted.token,
+                cursor: &cursor,
+                command: command,
+                invocation: &scratch
+            )
+        }
+
+        guard let name = scratch.flags.keys.first
+            ?? scratch.repeatedValues.keys.first else {
+            return
+        }
+
+        invocation.muted.append(
+            MutedArgument(
+                name: name,
+                token: muted.token,
+                values: scratch.repeatedValues[name] ?? []
+            )
+        )
+    }
+
+    private static func parseLongOption(
+        body: String,
+        token raw: String,
+        cursor: inout ArgvCursor,
+        command: CommandSpec,
+        invocation: inout ParsedInvocation
+    ) throws {
         if let equalsIndex = body.firstIndex(of: "=") {
             let name = String(
                 body[..<equalsIndex]
@@ -354,15 +410,12 @@ public enum ArgumentParser {
     }
 
     private static func parseShortOption(
-        _ raw: String,
+        _ short: Character,
+        token raw: String,
         cursor: inout ArgvCursor,
         command: CommandSpec,
         invocation: inout ParsedInvocation
     ) throws {
-        guard let short = raw.dropFirst().first else {
-            throw ArgumentParseError.unknown_option(raw)
-        }
-
         if let flag = command.flag(short: short) {
             invocation.flags[flag.name] = true
             cursor.advance()
@@ -411,6 +464,47 @@ public enum ArgumentParser {
         }
 
         throw ArgumentParseError.unknown_option(original)
+    }
+}
+
+struct MutedToken {
+    enum Form {
+        case long(String)
+        case short(Character)
+    }
+
+    let token: String
+    let form: Form
+
+    init?(
+        _ token: String
+    ) {
+        if token.hasPrefix("--/") {
+            let body = String(
+                token.dropFirst(3)
+            )
+
+            guard !body.isEmpty,
+                  !body.hasPrefix("-"),
+                  !body.hasPrefix("=") else {
+                return nil
+            }
+
+            self.token = token
+            self.form = .long(body)
+            return
+        }
+
+        if token.hasPrefix("-/"),
+           token.count == 3,
+           let short = token.last,
+           short != "-" {
+            self.token = token
+            self.form = .short(short)
+            return
+        }
+
+        return nil
     }
 }
 
