@@ -18,7 +18,7 @@ extension ArgumentTestSuite {
                 let spec = try parsedFixtureSpec()
 
                 guard case .group(let group) = spec.params[0] else {
-                    throw TestFlowAssertionFailure(
+                    throw TestAssertionFailure(
                         label: "argument-parsed.params.group",
                         message: "expected params to lower through synthetic group",
                         actual: String(describing: spec.params[0]),

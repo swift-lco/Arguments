@@ -26,7 +26,7 @@ extension ArgumentTestSuite {
                 )
 
                 guard case .group(let group) = spec.params[0] else {
-                    throw TestFlowAssertionFailure(
+                    throw TestAssertionFailure(
                         label: "typed-binding-convenience.params.group",
                         message: "expected params to lower through synthetic group",
                         actual: String(describing: spec.params[0]),

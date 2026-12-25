@@ -574,7 +574,7 @@ private extension ArgumentTestSuite {
                 )
 
                 guard case .group(let groupSpec) = spec.params[0] else {
-                    throw TestFlowAssertionFailure(
+                    throw TestAssertionFailure(
                         label: "parameter-groups.top-level.case",
                         message: "top-level param was not a group",
                         actual: String(describing: spec.params[0]),

@@ -102,7 +102,7 @@ extension ArgumentTestSuite {
                 }
 
                 guard case .group(let group) = spec.params[0] else {
-                    throw TestFlowAssertionFailure(
+                    throw TestAssertionFailure(
                         label: "builder.param.conditional.group",
                         message: "expected group param",
                         actual: String(describing: spec.params[0]),

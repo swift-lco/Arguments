@@ -135,7 +135,7 @@ extension ArgumentTestSuite {
                 )
 
                 guard case .option(let mode) = renew.params[2] else {
-                    throw TestFlowAssertionFailure(label: "manual.mode", message: "expected an option", actual: "\(renew.params[2])", expected: "option")
+                    throw TestAssertionFailure(label: "manual.mode", message: "expected an option", actual: "\(renew.params[2])", expected: "option")
                 }
 
                 try Expect.equal(
@@ -250,7 +250,7 @@ extension ArgumentTestSuite {
                 }) {}
                 do {
                     _ = try broken.helpOutput(for: ["help", "--check-examples"])
-                    throw TestFlowAssertionFailure(label: "check.broken", message: "expected it to throw", actual: "no error", expected: "broken_examples")
+                    throw TestAssertionFailure(label: "check.broken", message: "expected it to throw", actual: "no error", expected: "broken_examples")
                 } catch let error as ArgumentApplicationError {
                     guard case .broken_examples(let problems) = error else { throw error }
                     try Expect.equal(problems.map(\.example), ["tool go --nope"], "check.broken.which")

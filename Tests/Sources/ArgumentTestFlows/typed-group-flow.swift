@@ -24,7 +24,7 @@ extension ArgumentTestSuite {
                 )
 
                 guard case .group(let groupSpec) = params[1] else {
-                    throw TestFlowAssertionFailure(
+                    throw TestAssertionFailure(
                         label: "typed-groups.group.case",
                         message: "second param was not a group",
                         actual: String(describing: params[1]),
